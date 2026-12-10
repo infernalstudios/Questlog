@@ -46,6 +46,7 @@ public class ChapterEditorScreen extends Screen {
     private int tempSortOrder = 0;
     private boolean tempDefault = false;
     private boolean tempHidden = false;
+    private boolean tempHideWhenEmpty = false;
     private NoShadowEditBox idBox;
     private NoShadowEditBox titleBox;
     private NoShadowEditBox iconBox;
@@ -74,6 +75,7 @@ public class ChapterEditorScreen extends Screen {
                 this.tempSortOrder = definition.has("order") ? definition.get("order").getAsInt() : (definition.has("sort_order") ? definition.get("sort_order").getAsInt() : 0);
                 this.tempDefault = definition.has("default_chapter") && definition.get("default_chapter").getAsBoolean();
                 this.tempHidden = definition.has("hidden") && definition.get("hidden").getAsBoolean();
+                this.tempHideWhenEmpty = definition.has("hide_when_empty") && definition.get("hide_when_empty").getAsBoolean();
             }
         } else {
             this.tempId = "questlog:new_chapter";
@@ -82,6 +84,7 @@ public class ChapterEditorScreen extends Screen {
             this.tempSortOrder = 0;
             this.tempDefault = false;
             this.tempHidden = false;
+            this.tempHideWhenEmpty = false;
         }
     }
 
@@ -164,6 +167,13 @@ public class ChapterEditorScreen extends Screen {
         }).bounds(panel1X + 155, panel1Y + 116, 70, 16).build();
         btnHidden.setTooltip(Tooltip.create(Component.translatable("questlog.editor.tooltip.chapter_hidden")));
         this.addRenderableWidget(btnHidden);
+
+        Button btnHideWhenEmpty = Button.builder(hideWhenEmptyLabel(), btn -> {
+            this.tempHideWhenEmpty = !this.tempHideWhenEmpty;
+            btn.setMessage(hideWhenEmptyLabel());
+        }).bounds(panel1X + 15, panel1Y + 140, 210, 16).build();
+        btnHideWhenEmpty.setTooltip(Tooltip.create(Component.translatable("questlog.editor.tooltip.chapter_hide_when_empty")));
+        this.addRenderableWidget(btnHideWhenEmpty);
 
         List<ResourceLocation> allQuests = DefinitionUtil.getCachedQuestKeys();
         int itemsPerPage = 5;
@@ -302,6 +312,10 @@ public class ChapterEditorScreen extends Screen {
         }
     }
 
+    private Component hideWhenEmptyLabel() {
+        return Component.translatable("questlog.editor.chapter_hide_when_empty", this.tempHideWhenEmpty ? "True" : "False");
+    }
+
     private void saveChapterToServer() {
         String idStr = this.tempId.trim();
         if (idStr.isEmpty()) return;
@@ -324,6 +338,9 @@ public class ChapterEditorScreen extends Screen {
         json.addProperty("order", this.tempSortOrder);
         json.addProperty("default_chapter", this.tempDefault);
         json.addProperty("hidden", this.tempHidden);
+        if (this.tempHideWhenEmpty) {
+            json.addProperty("hide_when_empty", true);
+        }
 
         DefinitionUtil.putCachedChapter(rl, json);
         Services.PLATFORM.sendPacketToServer(new ChapterEditSavePacket(rl, json.toString()));

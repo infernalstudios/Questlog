@@ -29,6 +29,19 @@ class RightPanelScrollable implements Scrollable, GuiEventListener, NarratableEn
         return 4 + index * ROW_HEIGHT;
     }
 
+    static boolean isCompact(int screenWidth) {
+        int panel2X = (screenWidth - 406) / 2 + 246;
+        return panel2X + 10 + 220 > screenWidth;
+    }
+
+    static int scrollableWidth(int screenWidth) {
+        return isCompact(screenWidth) ? 150 : 220;
+    }
+
+    private static int buttonsLeft(int screenWidth) {
+        return isCompact(screenWidth) ? 82 : 148;
+    }
+
     public RightPanelScrollable(QuestEditorScreen screen) {
         this.screen = screen;
     }
@@ -124,21 +137,23 @@ class RightPanelScrollable implements Scrollable, GuiEventListener, NarratableEn
                 }
             }
 
-            if (screen.getFont().width(text) > 114) {
-                text = screen.getFont().plainSubstrByWidth(text, 104) + "...";
+            int maxTextWidth = isCompact(screen.width) ? 72 : 114;
+            if (screen.getFont().width(text) > maxTextWidth) {
+                text = screen.getFont().plainSubstrByWidth(text, maxTextWidth - 10) + "...";
             }
 
             ps.drawString(screen.getFont(), text, startX + 8, rowY + 6, color, false);
 
-            int editX = startX + 148;
-            int dupX = startX + 166;
-            int delX = startX + 184;
+            int btnLeft = buttonsLeft(screen.width);
+            int editX = startX + btnLeft;
+            int dupX = startX + btnLeft + 18;
+            int delX = startX + btnLeft + 36;
             int btnY = rowY + 2;
 
             int localBtnY = localRowY + 2;
-            boolean editHovered = mouseX >= 148 && mouseX <= 164 && mouseY >= localBtnY && mouseY <= localBtnY + 16;
-            boolean dupHovered = mouseX >= 166 && mouseX <= 182 && mouseY >= localBtnY && mouseY <= localBtnY + 16;
-            boolean delHovered = mouseX >= 184 && mouseX <= 200 && mouseY >= localBtnY && mouseY <= localBtnY + 16;
+            boolean editHovered = mouseX >= btnLeft && mouseX <= btnLeft + 16 && mouseY >= localBtnY && mouseY <= localBtnY + 16;
+            boolean dupHovered = mouseX >= btnLeft + 18 && mouseX <= btnLeft + 34 && mouseY >= localBtnY && mouseY <= localBtnY + 16;
+            boolean delHovered = mouseX >= btnLeft + 36 && mouseX <= btnLeft + 52 && mouseY >= localBtnY && mouseY <= localBtnY + 16;
 
             ps.blit(editHovered ? QuestEditorScreen.GEAR_HIGHLIGHTED : QuestEditorScreen.GEAR_ICON, editX, btnY, 0, 0, 16, 16, 16, 16);
             ps.blit(dupHovered ? QuestEditorScreen.DUPLICATE_HIGHLIGHTED : QuestEditorScreen.DUPLICATE_ICON, dupX, btnY, 0, 0, 16, 16, 16, 16);
@@ -158,6 +173,7 @@ class RightPanelScrollable implements Scrollable, GuiEventListener, NarratableEn
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (this.scroller == null) return false;
         List<JsonObject> list = screen.getActiveList();
+        int btnLeft = buttonsLeft(screen.width);
 
         for (int i = 0; i < list.size(); i++) {
             JsonObject entry = list.get(i);
@@ -165,17 +181,18 @@ class RightPanelScrollable implements Scrollable, GuiEventListener, NarratableEn
             int btnY = rowY + 2;
 
             if (button == GLFW.GLFW_MOUSE_BUTTON_1) {
-                if (mouseX >= 148 && mouseX <= 164 && mouseY >= btnY && mouseY <= btnY + 16) {
+                if (mouseX >= btnLeft && mouseX <= btnLeft + 16 && mouseY >= btnY && mouseY <= btnY + 16) {
                     screen.saveTemporaryState();
                     screen.selectedEntryIndex = i;
                     screen.editingEntry = entry;
                     screen.editingType = entry.has("type") ? entry.get("type").getAsString() : "questlog:item_obtain";
                     screen.entryLevelsToggle = entry.has("levels") && entry.get("levels").getAsBoolean();
+                    screen.entryAutoClaimToggle = QuestEditorScreen.isAutoClaim(entry);
                     screen.rightPageState = QuestEditorScreen.RightPageState.EDIT_ENTRY;
                     screen.refreshScreen();
                     return true;
                 }
-                if (mouseX >= 166 && mouseX <= 182 && mouseY >= btnY && mouseY <= btnY + 16) {
+                if (mouseX >= btnLeft + 18 && mouseX <= btnLeft + 34 && mouseY >= btnY && mouseY <= btnY + 16) {
                     screen.saveTemporaryState();
                     JsonObject copy = JsonParser.parseString(entry.toString()).getAsJsonObject();
                     list.add(i + 1, copy);
@@ -183,7 +200,7 @@ class RightPanelScrollable implements Scrollable, GuiEventListener, NarratableEn
                     screen.refreshEntryList(i + 1);
                     return true;
                 }
-                if (mouseX >= 184 && mouseX <= 200 && mouseY >= btnY && mouseY <= btnY + 16) {
+                if (mouseX >= btnLeft + 36 && mouseX <= btnLeft + 52 && mouseY >= btnY && mouseY <= btnY + 16) {
                     screen.saveTemporaryState();
                     list.remove(i);
                     screen.updateParentEntryWithChildren();
@@ -220,6 +237,7 @@ class RightPanelScrollable implements Scrollable, GuiEventListener, NarratableEn
             screen.editingEntry = entry;
             screen.editingType = entry.has("type") ? entry.get("type").getAsString() : "questlog:item_obtain";
             screen.entryLevelsToggle = entry.has("levels") && entry.get("levels").getAsBoolean();
+            screen.entryAutoClaimToggle = QuestEditorScreen.isAutoClaim(entry);
             screen.rightPageState = QuestEditorScreen.RightPageState.EDIT_ENTRY;
             screen.refreshScreen();
         }));

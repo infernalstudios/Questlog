@@ -143,6 +143,10 @@
     "text.autoconfig.questlog-client.option.preferences.hideCompleted.@Tooltip": "Hides completed quests in the quest log",
     "text.autoconfig.questlog-client.option.preferences.descriptionsCondensed": "Condensed View",
     "text.autoconfig.questlog-client.option.preferences.descriptionsCondensed.@Tooltip": "Shows condensed quest entries in the quest log",
+    "text.autoconfig.questlog-client.option.preferences.completedQuestsLast": "Completed Quests Last",
+    "text.autoconfig.questlog-client.option.preferences.completedQuestsLast.@Tooltip": "Always sorts completed quests below active ones, even if the quest's sort order says otherwise",
+    "text.autoconfig.questlog-client.option.preferences.uncollectedQuestsFirst": "Uncollected Quests First",
+    "text.autoconfig.questlog-client.option.preferences.uncollectedQuestsFirst.@Tooltip": "Sorts completed quests with unclaimed rewards above active quests",
 
     "questlog.editor.title": "Questlog Editor",
     "questlog.editor.back": "Back to Questlog",
@@ -212,6 +216,8 @@
     "questlog.editor.tooltip.entry_amount": "The required count, amount, or experience points.",
     "questlog.editor.tooltip.entry_range": "The radius (in blocks) the player must be within to trigger the approach.",
     "questlog.editor.tooltip.entry_slot": "The equipment slot to check: mainhand, offhand, head, chest, legs, feet. Leave blank for any slot.",
+    "questlog.editor.auto_claim": "Auto Claim: %s",
+    "questlog.editor.tooltip.auto_claim": "If enabled, this reward is given to the player automatically when the quest is completed, without needing to collect it.",
     "questlog.editor.tooltip.levels": "If enabled, the reward/objective value specifies levels instead of experience points.",
 
     "questlog.editor.advanced.left_panel_width": "Left Panel Width:",
@@ -265,6 +271,8 @@
     "questlog.editor.tooltip.chapter_order": "The sorting index. Chapters with lower values appear first on the tabs.",
     "questlog.editor.tooltip.chapter_default": "If enabled, this chapter tab will be selected by default when the questlog is opened.",
     "questlog.editor.tooltip.chapter_hidden": "If enabled, this chapter tab will be hidden from the questlog.",
+    "questlog.editor.chapter_hide_when_empty": "Hide When Empty: %s",
+    "questlog.editor.tooltip.chapter_hide_when_empty": "If enabled, this chapter tab is hidden until the player has at least one quest in it.",
 
     "questlog.editor.tooltip.duplicate_quest": "Duplicate this quest.",
     "questlog.editor.tooltip.delete_quest": "Permanently delete this quest.",

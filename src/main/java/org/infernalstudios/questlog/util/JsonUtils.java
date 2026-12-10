@@ -81,6 +81,7 @@ public class JsonUtils {
         JsonElement element = obj.get(key);
 
         if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()) {
+            if (element.getAsString().isBlank()) return null;
             return new ItemRenderable(Questlog.parseId(element.getAsString()));
         }
 
@@ -101,6 +102,7 @@ public class JsonUtils {
                 return new Texture(Questlog.parseId(JsonUtils.getString(icon, "texture")), 16, 16, 0, 0, 16, 16);
             } else if (icon.has("item")) {
                 if (icon.get("item").isJsonPrimitive()) {
+                    if (JsonUtils.getString(icon, "item").isBlank()) return null;
                     return new ItemRenderable(Questlog.parseId(JsonUtils.getString(icon, "item")));
                 } else if (icon.get("item").isJsonObject()) {
                     ItemStack parsed = ItemReward.parseItemStack(icon.get("item"), null);

@@ -47,6 +47,7 @@ import net.minecraft.advancements.AdvancementNode;
 //?} else
 //import net.minecraft.advancements.Advancement;
 
+// TODO: good lord this is horrible, explode this into like 10 subclasses
 public class QuestEditorScreen extends Screen {
     static final ResourceLocation GEAR_ICON = Questlog.id("textures/gui/editor_gear.png");
     static final ResourceLocation GEAR_HIGHLIGHTED = Questlog.id("textures/gui/editor_gear_highlighted.png");
@@ -146,6 +147,7 @@ public class QuestEditorScreen extends Screen {
     @Nullable
     JsonObject editingEntry = null;
     boolean entryLevelsToggle = false;
+    boolean entryAutoClaimToggle = false;
     NoShadowEditBox idBox;
     NoShadowEditBox titleBox;
     MultiLineEditBox descriptionBox;
@@ -161,6 +163,7 @@ public class QuestEditorScreen extends Screen {
     NoShadowEditBox entryIconBox;
     Button entryNestedButton;
     Button entryLevelsButton;
+    Button entryAutoClaimButton;
     private List<JsonObject> currentNestedList = null;
     @Nullable
     private JsonObject presetJson;
@@ -570,6 +573,7 @@ public class QuestEditorScreen extends Screen {
                     this.selectedEntryIndex = frame.selectedEntryIndex;
                     this.editingType = frame.editingType;
                     this.entryLevelsToggle = frame.entryLevelsToggle;
+                    this.entryAutoClaimToggle = isAutoClaim(frame.parentEntry);
                     this.currentNestedList = frame.activeList;
                     this.rebuildWidgets();
                 }
@@ -579,7 +583,7 @@ public class QuestEditorScreen extends Screen {
         if (this.nestingStack.isEmpty() && this.activeTab == ActiveTab.SETTINGS) {
             this.buildSettingsPanel(panel2X, panel2Y);
         } else {
-            this.rightScrollable = new ScrollableComponent(panel2X + 10, panel2Y + 28, 220, 126, new RightPanelScrollable(this));
+            this.rightScrollable = new ScrollableComponent(panel2X + 10, panel2Y + 28, RightPanelScrollable.scrollableWidth(this.width), 126, new RightPanelScrollable(this));
             this.addRenderableWidget(this.rightScrollable);
             if (this.pendingRightScroll >= 0) {
                 this.rightScrollable.setScrollAmount(this.pendingRightScroll);
@@ -699,6 +703,7 @@ public class QuestEditorScreen extends Screen {
 
         this.entryNestedButton = null;
         this.entryLevelsButton = null;
+        this.entryAutoClaimButton = null;
 
         if (isLogical) {
             String btnText = ("questlog:not".equals(this.editingType) || "not".equals(this.editingType)) ? "Edit Child" : "Edit Children";
@@ -818,6 +823,15 @@ public class QuestEditorScreen extends Screen {
             this.entryLevelsButton.setTooltip(Tooltip.create(Component.translatable("questlog.editor.tooltip.levels")));
         }
 
+        // Only top-level rewards are auto-claimed; children of choice/random rewards are applied by their parent
+        if (this.activeTab == ActiveTab.REWARDS && this.nestingStack.isEmpty()) {
+            this.entryAutoClaimButton = Button.builder(autoClaimLabel(), btn -> {
+                this.entryAutoClaimToggle = !this.entryAutoClaimToggle;
+                btn.setMessage(autoClaimLabel());
+            }).size(125, 14).build();
+            this.entryAutoClaimButton.setTooltip(Tooltip.create(Component.translatable("questlog.editor.tooltip.auto_claim")));
+        }
+
         this.entryIconBox = new NoShadowEditBox(this.font, 0, 0, 125, 14, Component.empty());
         this.entryIconBox.setMaxLength(128);
         String iconVal = getIconFieldValue();
@@ -839,6 +853,14 @@ public class QuestEditorScreen extends Screen {
             this.rightPageState = RightPageState.LIST;
             this.rebuildWidgets();
         }).bounds(panel2X + 85, panel2Y + 162, 60, 16).build());
+    }
+
+    private Component autoClaimLabel() {
+        return Component.translatable("questlog.editor.auto_claim", this.entryAutoClaimToggle ? "True" : "False");
+    }
+
+    static boolean isAutoClaim(@Nullable JsonObject entry) {
+        return entry != null && entry.has("auto_claim") && entry.get("auto_claim").isJsonPrimitive() && entry.get("auto_claim").getAsBoolean();
     }
 
     private String getEditingTypeTitle() {
@@ -1159,6 +1181,14 @@ public class QuestEditorScreen extends Screen {
             }
         }
 
+        if (this.activeTab == ActiveTab.REWARDS && this.nestingStack.isEmpty()) {
+            if (this.entryAutoClaimToggle) {
+                this.editingEntry.addProperty("auto_claim", true);
+            } else {
+                this.editingEntry.remove("auto_claim");
+            }
+        }
+
         List<JsonObject> list = getActiveList();
         if (this.selectedEntryIndex == -1) {
             list.add(this.editingEntry);
@@ -1349,7 +1379,9 @@ public class QuestEditorScreen extends Screen {
         json.addProperty("description", this.tempDescription);
 
         JsonObject iconObj = json.has("icon") && json.get("icon").isJsonObject() ? json.getAsJsonObject("icon") : new JsonObject();
-        if (this.tempIconItem.trim().startsWith("{") && this.tempIconItem.trim().endsWith("}")) {
+        if (this.tempIconItem.isBlank()) {
+            iconObj.remove("item");
+        } else if (this.tempIconItem.trim().startsWith("{") && this.tempIconItem.trim().endsWith("}")) {
             try {
                 JsonElement parsed = com.google.gson.JsonParser.parseString(this.tempIconItem);
                 iconObj.add("item", parsed);
@@ -1359,7 +1391,11 @@ public class QuestEditorScreen extends Screen {
         } else {
             iconObj.addProperty("item", this.tempIconItem);
         }
-        json.add("icon", iconObj);
+        if (iconObj.size() > 0) {
+            json.add("icon", iconObj);
+        } else {
+            json.remove("icon");
+        }
 
         json.addProperty("chapter", this.tempChapter);
         json.addProperty("sort_order", this.tempSortOrder);
@@ -1839,6 +1875,7 @@ public class QuestEditorScreen extends Screen {
                         this.saveTemporaryState();
                         this.typeListScrolling = false;
                         this.editingType = filteredList.get(clickedIdx);
+                        this.entryAutoClaimToggle = isAutoClaim(this.editingEntry);
                         this.rightPageState = RightPageState.EDIT_ENTRY;
                         this.rebuildWidgets();
                         return true;

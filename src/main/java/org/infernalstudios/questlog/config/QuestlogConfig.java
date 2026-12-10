@@ -114,6 +114,12 @@ public class QuestlogConfig implements ConfigData {
         @ConfigEntry.Gui.Tooltip()
         public boolean descriptionsCondensed = false;
 
+        @ConfigEntry.Gui.Tooltip()
+        public boolean completedQuestsLast = false;
+
+        @ConfigEntry.Gui.Tooltip()
+        public boolean uncollectedQuestsFirst = false;
+
         @ConfigEntry.Gui.Excluded
         public String lastOpenChapter = "";
     }

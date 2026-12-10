@@ -53,6 +53,7 @@ public class QuestlogScreen extends Screen {
     private static final Map<ResourceLocation, Double> CHAPTER_SCROLL_POSITIONS = new HashMap<>();
     private final QuestManager manager;
     private final Map<ResourceLocation, ChapterInfo> availableChapters = new LinkedHashMap<>();
+    private final Set<ResourceLocation> chaptersWithQuests = new HashSet<>();
     public Component pendingTooltip = null;
     @Nullable
     private ScrollableComponent questList;
@@ -88,6 +89,7 @@ public class QuestlogScreen extends Screen {
             Blittable icon = JsonUtils.getIcon(chapterDef, "icon");
             boolean isPrimary = JsonUtils.getOrDefault(chapterDef, "default_chapter", false);
             boolean hidden = JsonUtils.getOrDefault(chapterDef, "hidden", false);
+            boolean hideWhenEmpty = JsonUtils.getOrDefault(chapterDef, "hide_when_empty", false);
 
             String nameStr = JsonUtils.getOrDefault(chapterDef, "name", (String) null);
             boolean translatable = JsonUtils.getOrDefault(chapterDef, "translatable", false);
@@ -98,18 +100,26 @@ public class QuestlogScreen extends Screen {
                 name = Component.translatable("questlog.chapter." + chapterId.getNamespace() + "." + chapterId.getPath());
             }
 
-            this.availableChapters.put(chapterId, new ChapterInfo(icon, isPrimary, hidden, name));
+            this.availableChapters.put(chapterId, new ChapterInfo(icon, isPrimary, hidden, hideWhenEmpty, name));
+        }
+
+        this.chaptersWithQuests.clear();
+        for (Quest quest : this.manager.getAllQuests()) {
+            if (this.isQuestAvailable(quest)) {
+                ResourceLocation questChapter = getQuestChapter(quest);
+                if (questChapter != null) {
+                    this.chaptersWithQuests.add(questChapter);
+                }
+                if (quest.getDisplay().shouldIncludeInMain()) {
+                    this.chaptersWithQuests.add(Questlog.id("main"));
+                }
+            }
         }
 
         this.hideCompleted = Questlog.getConfig().preferences.hideCompleted;
         this.descriptionsCondensed = Questlog.getConfig().preferences.descriptionsCondensed;
 
-        List<ResourceLocation> chapterKeys = new ArrayList<>();
-        for (Map.Entry<ResourceLocation, ChapterInfo> entry : this.availableChapters.entrySet()) {
-            if (QuestlogClient.isEditModeActive || !entry.getValue().hidden) {
-                chapterKeys.add(entry.getKey());
-            }
-        }
+        List<ResourceLocation> chapterKeys = this.getVisibleChapterKeys();
 
         ResourceLocation defaultChapter = Questlog.id("main");
         if (this.currentChapter == null || !chapterKeys.contains(this.currentChapter)) {
@@ -380,12 +390,7 @@ public class QuestlogScreen extends Screen {
     }
 
     private void buildTabs() {
-        List<ResourceLocation> chapterKeys = new ArrayList<>();
-        for (Map.Entry<ResourceLocation, ChapterInfo> entry : this.availableChapters.entrySet()) {
-            if (QuestlogClient.isEditModeActive || !entry.getValue().hidden) {
-                chapterKeys.add(entry.getKey());
-            }
-        }
+        List<ResourceLocation> chapterKeys = this.getVisibleChapterKeys();
         int listWidth = 245;
         int listHeight = 136;
         int listX = (this.width - listWidth) / 2 + 1 + Questlog.getConfig().gui.mainPanelX;
@@ -429,20 +434,11 @@ public class QuestlogScreen extends Screen {
         int y = (this.height - height) / 2 + 1 + Questlog.getConfig().gui.mainPanelY;
 
         List<Quest> quests = this.manager.getAllQuests().stream()
-                .filter(quest -> QuestlogClient.isEditModeActive || (quest.isTriggered() && !quest.getDisplay().isHidden()))
+                .filter(quest -> QuestlogClient.isEditModeActive || this.isQuestAvailable(quest))
                 .filter(quest -> !this.hideCompleted || !quest.isCompleted())
-                .filter(quest -> QuestlogClient.isEditModeActive
-                        || !quest.getDisplay().shouldHideWhenCompleted()
-                        || !quest.isCompleted()
-                        || !quest.isRewarded())
                 .filter(quest -> {
-                    String chapterStr = quest.getDisplay().getChapter();
-                    ResourceLocation questChapter = chapterStr.contains(":")
-                            ? ResourceLocation.tryParse(chapterStr)
-                            : Questlog.id(chapterStr);
-
-                    ChapterInfo questChapterInfo = this.availableChapters.get(questChapter);
-                    boolean shouldShowChapter = questChapterInfo != null && (QuestlogClient.isEditModeActive || !questChapterInfo.hidden);
+                    ResourceLocation questChapter = getQuestChapter(quest);
+                    boolean shouldShowChapter = questChapter != null && this.isChapterVisible(questChapter);
 
                     return Objects.requireNonNull(questChapter).equals(this.currentChapter) ||
                             (this.currentChapter.getPath().equals("main") && quest.getDisplay().shouldIncludeInMain() && shouldShowChapter);
@@ -822,16 +818,51 @@ public class QuestlogScreen extends Screen {
         return super.keyPressed(key, scancode, modifiers);
     }
 
+    private boolean isQuestAvailable(Quest quest) {
+        return quest.isTriggered()
+                && !quest.getDisplay().isHidden()
+                && !(quest.getDisplay().shouldHideWhenCompleted() && quest.isCompleted() && quest.isRewarded());
+    }
+
+    @Nullable
+    private static ResourceLocation getQuestChapter(Quest quest) {
+        String chapterStr = quest.getDisplay().getChapter();
+        return chapterStr.contains(":") ? ResourceLocation.tryParse(chapterStr) : Questlog.id(chapterStr);
+    }
+
+    private boolean isChapterVisible(ResourceLocation chapter) {
+        ChapterInfo info = this.availableChapters.get(chapter);
+        if (info == null) {
+            return false;
+        }
+        if (QuestlogClient.isEditModeActive) {
+            return true;
+        }
+        return !info.hidden && (!info.hideWhenEmpty || this.chaptersWithQuests.contains(chapter));
+    }
+
+    private List<ResourceLocation> getVisibleChapterKeys() {
+        List<ResourceLocation> chapterKeys = new ArrayList<>();
+        for (ResourceLocation chapter : this.availableChapters.keySet()) {
+            if (this.isChapterVisible(chapter)) {
+                chapterKeys.add(chapter);
+            }
+        }
+        return chapterKeys;
+    }
+
     private static class ChapterInfo {
         Blittable icon;
         boolean isPrimary;
         boolean hidden;
+        boolean hideWhenEmpty;
         Component name;
 
-        ChapterInfo(Blittable icon, boolean isPrimary, boolean hidden, Component name) {
+        ChapterInfo(Blittable icon, boolean isPrimary, boolean hidden, boolean hideWhenEmpty, Component name) {
             this.icon = icon;
             this.isPrimary = isPrimary;
             this.hidden = hidden;
+            this.hideWhenEmpty = hideWhenEmpty;
             this.name = name;
         }
     }

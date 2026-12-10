@@ -63,6 +63,9 @@ public class EditEntryPanelScrollable implements Scrollable, GuiEventListener, N
         if (screen.entryIconBox != null) {
             rows.add(new EntryRow(Component.literal("Icon (Optional):"), screen.entryIconBox));
         }
+        if (screen.entryAutoClaimButton != null) {
+            rows.add(new EntryRow(null, screen.entryAutoClaimButton));
+        }
         return rows;
     }
 

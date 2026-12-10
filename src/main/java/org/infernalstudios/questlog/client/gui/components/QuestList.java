@@ -46,9 +46,20 @@ public class QuestList extends AbstractContainerEventHandler implements Scrollab
             this.children.add(new QuestListEntry(this, quest));
         }
 
+        boolean sortByStatus = !QuestlogClient.isEditModeActive;
+        boolean statusFirst = sortByStatus && Questlog.getConfig().preferences.completedQuestsLast;
+        boolean uncollectedFirst = Questlog.getConfig().preferences.uncollectedQuestsFirst;
+
         this.children.sort((a, b) -> {
             Quest qa = a.quest;
             Quest qb = b.quest;
+
+            if (statusFirst) {
+                int tierComp = Integer.compare(statusTier(qa, uncollectedFirst), statusTier(qb, uncollectedFirst));
+                if (tierComp != 0) {
+                    return tierComp;
+                }
+            }
 
             int orderA = qa.getDisplay().getSortOrder();
             int orderB = qb.getDisplay().getSortOrder();
@@ -56,11 +67,10 @@ public class QuestList extends AbstractContainerEventHandler implements Scrollab
                 return Integer.compare(orderA, orderB);
             }
 
-            if (!QuestlogClient.isEditModeActive) {
-                int tierA = !qa.isCompleted() ? 0 : (!qa.isRewarded() ? 1 : 2);
-                int tierB = !qb.isCompleted() ? 0 : (!qb.isRewarded() ? 1 : 2);
-                if (tierA != tierB) {
-                    return Integer.compare(tierA, tierB);
+            if (sortByStatus && !statusFirst) {
+                int tierComp = Integer.compare(statusTier(qa, uncollectedFirst), statusTier(qb, uncollectedFirst));
+                if (tierComp != 0) {
+                    return tierComp;
                 }
             }
 
@@ -70,6 +80,16 @@ public class QuestList extends AbstractContainerEventHandler implements Scrollab
             }
             return qa.getId().compareTo(qb.getId());
         });
+    }
+
+    private static int statusTier(Quest quest, boolean uncollectedFirst) {
+        if (!quest.isCompleted()) {
+            return 1;
+        }
+        if (!quest.isRewarded()) {
+            return uncollectedFirst ? 0 : 2;
+        }
+        return 3;
     }
 
     public int getWidth() {
